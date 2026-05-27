@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>BetterArtstation2Obsidian</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-area">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L2 22H22L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="12" cy="14" r="3" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span class="logo-text">Better ArtStation 2 Obsidian</span>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <!-- Status Card -->
+      <div id="status-card" class="status-card pending">
+        <div class="status-header">
+          <span id="status-icon" class="status-icon">🔍</span>
+          <span id="status-text" class="status-text">正在检测页面内容...</span>
+        </div>
+        <div id="stats-area" class="stats-area hidden">
+          <div class="stat-item">
+            <span class="stat-label">作品标题:</span>
+            <span id="stat-title" class="stat-value">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">作者:</span>
+            <span id="stat-artist" class="stat-value">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">已找到图片:</span>
+            <span id="stat-images-count" class="stat-badge">0 张</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings / Configuration -->
+      <div class="settings-section">
+        <div class="section-title">配置选项</div>
+        
+        <div class="input-group">
+          <label for="vault-name">Obsidian Vault 名称 或 绝对路径</label>
+          <input type="text" id="vault-name" placeholder="例如: MyVault 或 E:\Obsidian\MyVault">
+        </div>
+
+        <div class="input-group">
+          <label for="folder-path">保存目标文件夹</label>
+          <input type="text" id="folder-path" value="ArtStation" placeholder="例如: ArtStation">
+        </div>
+
+        <div class="input-group">
+          <label>导出方式</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="export-method" value="uri" checked>
+              <span class="radio-custom"></span>
+              <span>Obsidian URI (自动创建)</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="export-method" value="download">
+              <span class="radio-custom"></span>
+              <span>浏览器下载 (.md 文件)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <button id="btn-export" class="btn-primary" disabled>
+        <span class="btn-text">导出到 Obsidian</span>
+        <span class="btn-loader hidden"></span>
+      </button>
+
+      <!-- Debug: Copy URI -->
+      <div id="uri-debug-area" class="uri-debug-area hidden">
+        <button id="btn-copy-uri" class="btn-secondary">📋 复制 Obsidian URI（手动调试用）</button>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <span class="version">v1.0</span>
+      <a href="#" id="lnk-help" class="lnk-help">使用帮助</a>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

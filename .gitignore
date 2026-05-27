@@ -1,0 +1,23 @@
+# 忽略私人开发过程文档（含敏感信息，如本地路径）
+开发思路.md
+开发任务记录.md
+开发经验与教训总结.md
+ArtStation页面结构参考.md
+未来拓展方向.md
+5-21工作3 ArtStation 图片抓取问题.md
+
+# 忽略工作记录目录
+.workbuddy/
+
+# Windows 系统文件
+Thumbs.db
+desktop.ini
+
+# macOS 系统文件
+.DS_Store
+
+# 编辑器临时文件
+*.swp
+*.swo
+.vscode/
+.idea/

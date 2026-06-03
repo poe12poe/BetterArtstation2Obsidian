@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>画册 PDF 导出 - BetterArtstation2Obsidian</title>
+  <style>
+    /* ==========================================
+       基础样式 (横版 16:9 画册排版)
+       ========================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans CJK SC", sans-serif;
+      color: #ffffff;
+      background-color: #000000;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* 每一个 Slide 页强制定宽定高 (A4 横版比例 297 : 210 ≈ 1.414，16:9 为 1.77) 
+       为了最佳适应屏幕和各种纸张，我们使用 100vw 和 100vh 作为容器 */
+    .slide-page {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      background-color: #000000;
+      page-break-after: always; /* 强制分页 */
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ==========================================
+       封面页 (Cover Page)
+       ========================================== */
+    .cover-page {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 全屏大图背景 */
+    .cover-background {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-size: cover;
+      background-position: center;
+      z-index: 1;
+    }
+
+    /* 高质感模糊蒙层 */
+    .cover-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.55); /* 压暗背景 */
+      backdrop-filter: blur(15px) brightness(0.65); /* 高清模糊 */
+      -webkit-backdrop-filter: blur(15px) brightness(0.65);
+      z-index: 2;
+    }
+
+    /* 磨砂玻璃元数据卡片 (Glassmorphism Card) */
+    .cover-card {
+      position: relative;
+      z-index: 3;
+      width: 85%;
+      max-width: 680px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 35px;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffffff;
+      text-align: left;
+    }
+
+    .cover-title {
+      font-size: 30px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      line-height: 1.2;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .cover-subtitle {
+      font-size: 18px;
+      font-weight: 500;
+      color: #cbd5e0;
+      margin-bottom: 12px;
+      line-height: 1.3;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .cover-artist {
+      font-size: 16px;
+      font-weight: 500;
+      color: #a0aec0;
+      margin-bottom: 20px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    /* 卡片内的元数据列表 */
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 20px;
+      font-size: 13.5px;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .meta-label {
+      color: #cbd5e0;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+    }
+
+    .meta-value {
+      color: #ffffff;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meta-value.allow-wrap {
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+
+    .meta-value a {
+      color: #63b3ed;
+      text-decoration: none;
+    }
+
+    .meta-value a:hover {
+      text-decoration: underline;
+    }
+
+    /* ==========================================
+       内容页：2x2 网格与分栏自适应 (黑底充满无白边版)
+       ========================================== */
+    .grid-container {
+      width: 100vw;
+      height: 100vh;
+      padding: 0;
+      display: grid;
+      gap: 0; /* 移除图片间距，直接铺满 */
+    }
+
+    /* 4张图：2x2 网格 */
+    .layout-4 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+    }
+
+    /* 3张图：上方 1 张大图，下方 2 张小图 */
+    .layout-3 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: 1.2fr 0.8fr;
+    }
+    .layout-3 .grid-item:first-child {
+      grid-column: span 2;
+    }
+
+    /* 2张图：左右双栏 */
+    .layout-2 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: 1fr;
+    }
+
+    /* 1张图：单图充满 (不加 padding) */
+    .layout-1 {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+      padding: 0;
+    }
+
+    /* 网格单项 */
+    .grid-item {
+      background-color: #000000;
+      border: none;
+      border-radius: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* 图片承载区 */
+    .img-box {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #000000;
+      overflow: hidden;
+      padding: 0; /* 零内边距直接铺满 */
+    }
+
+    .img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover; /* 充满网格单元格 */
+      border-radius: 0;
+      display: block;
+    }
+
+    /* 只有单图布局 (layout-1) 保持 contain 保证原图不被裁剪 */
+    .layout-1 .img-box img {
+      object-fit: contain;
+    }
+
+    /* 视频特殊标识 */
+    .video-badge {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: rgba(229, 62, 62, 0.9);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
+
+    /* 描述悬浮覆盖层 (置于图片最下方，白色文字反色显示) */
+    .caption-box {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0) 100%); /* 渐变阴影增强可读性 */
+      border: none;
+      padding: 24px 20px 12px 20px;
+      min-height: auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    .caption-text {
+      font-size: 11px;
+      color: #ffffff; /* 使用白色反色文字 */
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      font-style: normal;
+      text-align: center;
+      line-height: 1.4;
+      font-weight: 400;
+      opacity: 0.95;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 视频直链显示 */
+    .caption-text a {
+      color: #63b3ed; /* 在暗底上使用亮蓝色 */
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    /* ==========================================
+       描述页 (双语/单语画册布局) - 暗色系
+       ========================================== */
+    .description-page {
+      background-color: #000000;
+      color: #ffffff;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 50px 60px;
+    }
+
+    .description-page h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 15px;
+      color: #ffffff;
+      border-bottom: 2px solid #2d2d30;
+      padding-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    /* 双语并排排版容器 */
+    .desc-bilingual-container {
+      display: flex;
+      gap: 40px;
+      width: 100%;
+      height: calc(100% - 60px); /* 扣除标题高度 */
+      overflow: hidden;
+    }
+
+    .desc-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .desc-col-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #a0aec0;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed #2d2d30;
+      padding-bottom: 4px;
+      flex-shrink: 0;
+    }
+
+    .desc-col-text {
+      font-size: 13.5px;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      text-align: justify;
+      line-height: 1.6;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* 打印模式下撑开不显示滚动条 */
+    @media print {
+      .desc-col-text {
+        overflow-y: visible;
+      }
+    }
+
+    /* ==========================================
+       预加载指示器与遮罩
+       ========================================== */
+    #loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #1a1a1e;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 99999;
+      color: #ffffff;
+    }
+
+    .spinner {
+      width: 55px;
+      height: 55px;
+      border: 5px solid #2d2d30;
+      border-top: 5px solid #3182ce;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 20px;
+      box-shadow: 0 0 10px rgba(49, 130, 206, 0.2);
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-size: 15px;
+      color: #a0aec0;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+    }
+
+    /* ==========================================
+       打印控制媒体查询 (16:9 比例横屏)
+       ========================================== */
+    @media print {
+      body {
+        background-color: #000000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      @page {
+        size: 16in 9in; /* 强制 16:9 宽屏物理尺寸 */
+        margin: 0;      /* 消除页眉页脚 and 默认留白 */
+      }
+
+      .slide-page {
+        width: 16in;
+        height: 9in;
+        background-color: #000000; /* 确保打印为黑底 */
+        page-break-after: always;
+        overflow: hidden;
+      }
+
+      #loading-overlay {
+        display: none !important; /* 隐藏加载层 */
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 高亮加载层 -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div class="loading-text" id="loading-status">正在预加载高清图片，请稍候... (0/0)</div>
+  </div>
+
+  <!-- 所有 Slide 页面容器 (JS 将动态追加到这里) -->
+  <div id="pages-container"></div>
+
+  <script src="export_pdf.js"></script>
+</body>
+</html>

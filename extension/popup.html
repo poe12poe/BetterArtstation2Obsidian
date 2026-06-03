@@ -57,8 +57,16 @@
         </div>
 
         <div class="input-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chk-translate" checked>
+            <span class="checkbox-custom"></span>
+            <span>自动翻译英文描述/图片名</span>
+          </label>
+        </div>
+
+        <div class="input-group">
           <label>导出方式</label>
-          <div class="radio-group">
+          <div class="radio-group flex-col">
             <label class="radio-label">
               <input type="radio" name="export-method" value="uri" checked>
               <span class="radio-custom"></span>
@@ -69,15 +77,26 @@
               <span class="radio-custom"></span>
               <span>浏览器下载 (.md 文件)</span>
             </label>
+            <label class="radio-label">
+              <input type="radio" name="export-method" value="zip">
+              <span class="radio-custom"></span>
+              <span>本地图文打包 (.zip 包含图片)</span>
+            </label>
           </div>
         </div>
       </div>
 
-      <!-- Action Button -->
-      <button id="btn-export" class="btn-primary" disabled>
-        <span class="btn-text">导出到 Obsidian</span>
-        <span class="btn-loader hidden"></span>
-      </button>
+      <!-- Action Buttons -->
+      <div class="action-buttons">
+        <button id="btn-export" class="btn-primary" disabled>
+          <span class="btn-text">导出到 Obsidian</span>
+          <span class="btn-loader hidden"></span>
+        </button>
+        <button id="btn-export-pdf" class="btn-pdf" disabled>
+          <span class="btn-text">直接导出为 PDF</span>
+          <span class="btn-loader hidden"></span>
+        </button>
+      </div>
 
       <!-- Debug: Copy URI -->
       <div id="uri-debug-area" class="uri-debug-area hidden">
@@ -87,10 +106,11 @@
 
     <!-- Footer -->
     <div class="footer">
-      <span class="version">v1.0</span>
+      <span class="version">v1.1</span>
       <a href="#" id="lnk-help" class="lnk-help">使用帮助</a>
     </div>
   </div>
+  <script src="libs/jszip.min.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

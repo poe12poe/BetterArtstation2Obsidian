@@ -18,9 +18,15 @@ function extractData() {
   // Try to parse structured JSON-LD first (extremely robust, immune to UI/class changes)
   let ldData = null;
   try {
-    const ldScript = document.querySelector('div.json-ld script[type="application/ld+json"]');
-    if (ldScript) {
-      ldData = JSON.parse(ldScript.textContent);
+    const ldScripts = document.querySelectorAll('script[type="application/ld+json"]');
+    for (const script of ldScripts) {
+      const parsed = JSON.parse(script.textContent);
+      // 作品详情的 JSON-LD 通常为 CreativeWork / ImageObject / VisualArtwork 类型，或者包含作者 (author) 与发布日期
+      const type = parsed["@type"] || "";
+      if (type.includes("CreativeWork") || type.includes("ImageObject") || type.includes("VisualArtwork") || parsed.author || parsed.datePublished) {
+        ldData = parsed;
+        break;
+      }
     }
   } catch (e) {
     console.error("JSON-LD parsing failed:", e);
@@ -47,6 +53,17 @@ function extractData() {
     }
   }
   title = title.trim();
+
+  // 清除 Explore 等单页路由切换时的脏标题，强制读取页面真实渲染的 H1/标题元素
+  const dirtyTitles = ["Explore", "ArtStation", "ArtStation - Explore", "探索", ""];
+  if (dirtyTitles.includes(title)) {
+    const realH1 = document.querySelector('.project-title, h1.page-header-title, .page-header-title, h1');
+    if (realH1 && realH1.innerText.trim() && !realH1.innerText.includes("Explore") && !realH1.innerText.includes("ArtStation")) {
+      title = realH1.innerText.trim();
+    } else {
+      title = document.title.replace("ArtStation - ", "").replace("Explore", "").trim() || "Untitled Artwork";
+    }
+  }
 
   // 1.5. Extract Description / Artist Intro text
   let description = ldData?.description || "";
@@ -151,6 +168,7 @@ function extractData() {
   // 4. Extract Images and Captions (with 4K Deduplication)
   const assets = [];
   const seenFilenames = new Map(); // filename -> index in assets array
+  const seenVideoIds = new Set();  // videoId deduplication set
   
   function getUrlSizeRank(url) {
     if (url.includes('/4k/')) return 4;
@@ -172,6 +190,9 @@ function extractData() {
         const youtubeMatch = src.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
         if (youtubeMatch) {
           const videoId = youtubeMatch[1];
+          if (seenVideoIds.has(videoId)) return; // Deduplicate
+          seenVideoIds.add(videoId);
+
           const captionEl = container.querySelector('.asset-caption, .caption, figcaption, .asset-description, [class*="caption"]');
           const caption = captionEl ? captionEl.innerText.trim() : "";
           assets.push({
@@ -247,6 +268,9 @@ function extractData() {
       const youtubeMatch = src.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       if (youtubeMatch) {
         const videoId = youtubeMatch[1];
+        if (seenVideoIds.has(videoId)) return; // Deduplicate
+        seenVideoIds.add(videoId);
+
         const parent = iframe.parentElement;
         const captionEl = parent ? parent.querySelector('.asset-caption, .caption, figcaption') : null;
         const caption = captionEl ? captionEl.innerText.trim() : "";
@@ -344,6 +368,58 @@ function extractData() {
     }
   });
 
+  // 3.2. 提取分类 (Categories / Channels)
+  let category = "";
+  try {
+    // 方案 A：通过在 DOM 中寻找 "Medium" / "Subject Matter" / "分类" 等文本标题旁的第一个链接 (抗混淆，最稳定)
+    const allElements = document.querySelectorAll('strong, h3, h4, h5, span, div, .project-details-item-title');
+    for (const el of allElements) {
+      if (el.children.length > 2) continue; // 避免太大容器
+      const text = el.innerText.trim();
+      if (/^(medium|subject\s+matter|categories|分类|分类标签|题材|分类频道)$/i.test(text)) {
+        const parent = el.closest('div, li, section, .project-details-item');
+        if (parent) {
+          const links = parent.querySelectorAll('a');
+          for (const link of links) {
+            const linkText = link.innerText.trim();
+            if (linkText && linkText.toLowerCase() !== text.toLowerCase() && linkText.length < 40) {
+              category = linkText;
+              break;
+            }
+          }
+        }
+        if (category) break;
+      }
+    }
+
+    // 方案 B：如果方案 A 没找到，寻找详情区特定的 channels 链接
+    if (!category) {
+      const detailArea = document.querySelector('.project-details, .project-meta, .project-sidebar, .sidebar, [class*="sidebar"], .project-channels, .project-software');
+      if (detailArea) {
+        const firstCategoryLink = detailArea.querySelector('a[href*="/channels/"]');
+        if (firstCategoryLink) {
+          category = firstCategoryLink.innerText.trim();
+        }
+      }
+    }
+    
+    // 方案 C：全局兜底扫描 channels 链接
+    if (!category) {
+      const allCategoryLinks = document.querySelectorAll('a[href*="/channels/"]');
+      for (const link of allCategoryLinks) {
+        if (link.closest('header, nav, .navigation, .nav, footer, .main-nav, .menu')) continue;
+        const href = link.getAttribute('href') || "";
+        const m = href.match(/\/channels\/([^/?#]+)/);
+        if (m && m[1] !== 'all' && m[1] !== 'trending' && m[1] !== 'latest' && m[1] !== 'community') {
+          category = link.innerText.trim();
+          break;
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to extract category:", err);
+  }
+
   return {
     title: title,
     artistName: artistName,
@@ -352,7 +428,8 @@ function extractData() {
     sourceUrl: window.location.href,
     publishDate: publishDate,
     tags: tags,
-    images: assets // Array of {url, caption, rank}
+    images: assets, // Array of {url, caption, rank}
+    category: category // 新增分类字段
   };
 }
 

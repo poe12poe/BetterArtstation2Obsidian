@@ -57,11 +57,14 @@ function extractData() {
   // 清除 Explore 等单页路由切换时的脏标题，强制读取页面真实渲染的 H1/标题元素
   const dirtyTitles = ["Explore", "ArtStation", "ArtStation - Explore", "探索", ""];
   if (dirtyTitles.includes(title)) {
-    const realH1 = document.querySelector('.project-title, h1.page-header-title, .page-header-title, h1');
+    const realH1 = document.querySelector('.project-title, h1.page-header-title, .page-header-title');
     if (realH1 && realH1.innerText.trim() && !realH1.innerText.includes("Explore") && !realH1.innerText.includes("ArtStation")) {
       title = realH1.innerText.trim();
     } else {
-      title = document.title.replace("ArtStation - ", "").replace("Explore", "").trim() || "Untitled Artwork";
+      // document.title 格式通常为: "ArtStation - {title}, {artist_name}"
+      // 例如: "ArtStation - 埃尔登法环：血蚁刺剑&指纹石盾/ELDEN RING：蟻棘のレイピア&指紋石の盾, zerozsh"
+      const titleMatch = document.title.match(/^ArtStation\s*[-–—]\s*(.+?)\s*,\s*.+$/);
+      title = titleMatch ? titleMatch[1].trim() : "Untitled Artwork";
     }
   }
 
